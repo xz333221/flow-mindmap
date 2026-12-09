@@ -5960,6 +5960,10 @@ body.is-dragging .zm-text-label { user-select: none; -webkit-user-select: none; 
 .zm-node.is-root {
   font-weight: 600;
 }
+/* 根节点标题通常最长；max-width:200px 只适合普通分支，根节点按布局宽度完整展示 */
+.zm-node.is-root .zm-text {
+  max-width: none;
+}
 /* Every selected node wears the SAME ring — no primary / secondary
  * distinction.  `selectedIds` is the whole truth here; the set's
  * first id (the "primary", still exposed as `selectedId`) only
