@@ -185,12 +185,37 @@ function measureCtx(): CanvasRenderingContext2D {
   return c
 }
 const _measureCache = new Map<string, number>()
+
+/** 测量用的字体必须和 DOM 实际渲染的一致，否则量出来的宽度对不上。
+ *  这里从真实的 `.zm-mindmap` 上读 computed font-family（宿主覆盖也生效），
+ *  读不到再退回原来的硬编码栈。 */
+let _fontFamily: string | null = null
+function resolvedFontFamily(): string {
+  if (_fontFamily) return _fontFamily
+  let ff = '"Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif'
+  if (typeof document !== 'undefined' && document.body) {
+    const probe = document.createElement('div')
+    probe.className = 'zm-mindmap'
+    probe.style.cssText = 'position:absolute;left:-9999px;top:-9999px;visibility:hidden;pointer-events:none'
+    document.body.appendChild(probe)
+    const got = getComputedStyle(probe).fontFamily
+    if (got) ff = got
+    probe.remove()
+  }
+  _fontFamily = ff
+  return ff
+}
+
+function fontSpec(fontSize: number, fontWeight: number): string {
+  return `${fontWeight} ${fontSize}px ${resolvedFontFamily()}`
+}
+
 function measureText(text: string, fontSize: number, fontWeight: number): number {
   const key = `${fontWeight}|${fontSize}|${text}`
   const cached = _measureCache.get(key)
   if (cached !== undefined) return cached
   const ctx = measureCtx()
-  ctx.font = `${fontWeight} ${fontSize}px "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif`
+  ctx.font = fontSpec(fontSize, fontWeight)
   // For multi-line text (containing \n), measure the widest line
   // so the node box fits the longest line rather than the
   // concatenated string (which canvas would measure including the
@@ -203,6 +228,65 @@ function measureText(text: string, fontSize: number, fontWeight: number): number
   }
   _measureCache.set(key, w)
   return w
+}
+
+// =====================================================================
+// 断行模拟
+// 之前用 `ceil(文本宽 / TEXT_MAX_W)` 估行数，会**少算一行**：CSS 只能
+// 在字符边界断行，一行其实装不满 200px（13px 的 CJK 一行只装得下
+// 15 字 ≈ 195px），真实行数比估算多一行 → 节点高度不够 →
+// `.zm-text` 的 `overflow: hidden` 把首尾两行裁掉一半。
+// 这里按 CSS 的断行规则逐 token 累加宽度：CJK 逐字可断，拉丁按词断，
+// 空白跟随前一个 token。
+// =====================================================================
+const CJK_CHAR = /[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF\u3000-\u303F]/
+/** 禁则：这些字符不能出现在行首 */
+const NO_LINE_START = /^[，。、；：！？）》」』】…—～·”’%]/
+/** 禁则：这些字符不能出现在行尾 */
+const NO_LINE_END = /[（《「『【“‘]$/
+
+function tokenize(seg: string): string[] {
+  const out: string[] = []
+  let buf = ''
+  for (const ch of seg) {
+    if (CJK_CHAR.test(ch) || /\s/.test(ch)) {
+      if (buf) { out.push(buf); buf = '' }
+      out.push(ch)
+    } else {
+      buf += ch
+    }
+  }
+  if (buf) out.push(buf)
+  return out
+}
+
+export function countWrappedLines(text: string, fontSize: number, fontWeight: number, maxW: number): number {
+  const ctx = measureCtx()
+  ctx.font = fontSpec(fontSize, fontWeight)
+  let total = 0
+  for (const seg of String(text || '').split('\n')) {
+    if (!seg) { total += 1; continue }
+    const tokens = tokenize(seg)
+    let cur = 0
+    let lines = 1
+    for (let i = 0; i < tokens.length; i++) {
+      const w = ctx.measureText(tokens[i]).width
+      if (cur > 0 && cur + w > maxW) {
+        // 贪心断行 + 中文禁则：下一行行首不能是收尾标点，
+        // 当前行行尾不能是起始标点 —— 命中就把前一个 token 一起带下去。
+        let breakAt = i
+        if (i > 0 && NO_LINE_START.test(tokens[i])) breakAt = i - 1
+        else if (i > 0 && NO_LINE_END.test(tokens[i - 1])) breakAt = i - 1
+        lines += 1
+        cur = 0
+        for (let j = breakAt; j <= i; j++) cur += ctx.measureText(tokens[j]).width
+      } else {
+        cur += w
+      }
+    }
+    total += lines
+  }
+  return Math.max(1, total)
 }
 
 // =====================================================================
@@ -251,17 +335,27 @@ function calcNodeSize(node: MindMapNode, level: number, baseFontSize: number, ri
   const textW = Math.min(measureText(node.text || '', fontSize, NODE_FONT_WEIGHTS[t]), TEXT_MAX_W)
   const pad = padPx(level, baseFontSize)
   const textWWithPad = Math.ceil(textW + pad * 2 + NODE_BORDER * 2)
-  // Count visual lines: each explicit \n segment may also wrap at
-  // TEXT_MAX_W (200px, matching `.zm-text { max-width: 200px }`).
-  // Without this, a 400px-wide string with no \n would report
-  // lineCount=1 but CSS wraps it to 2 lines, making the box too short.
-  const textLines = (node.text || '').split('\n')
-  let lineCount = 0
-  for (const seg of textLines) {
-    const segW = measureText(seg, fontSize, NODE_FONT_WEIGHTS[t])
-    lineCount += Math.max(1, Math.ceil(segW / TEXT_MAX_W))
+  // 图标托盘 / 标记托盘要先算：它们和文字标签同处 `.zm-text`
+  // （max-width 200px），标签真正能用的断行宽度得减掉这部分。
+  let iconTrayW = 0
+  if (node.link) iconTrayW += ICON_SLOT
+  if (node.note) iconTrayW += ICON_SLOT
+  if (iconTrayW > 0) {
+    const iconCount = (node.link ? 1 : 0) + (node.note ? 1 : 0)
+    iconTrayW += ICON_GAP * iconCount
   }
-  lineCount = Math.max(1, lineCount)
+  const MARKER_SLOT = 14
+  const MARKER_GAP = 2
+  let markerTrayW = 0
+  if (node.markers && node.markers.length > 0) {
+    markerTrayW = node.markers.length * MARKER_SLOT +
+      (node.markers.length - 1) * MARKER_GAP + ICON_GAP
+  }
+
+  // 真实断行行数：逐 token 模拟 CSS 断行，而不是 ceil(宽 / 200) —— 后者会少算一行，
+  // 节点高度不够，`.zm-text` 的 overflow:hidden 就把首尾两行裁掉一半。
+  const wrapW = Math.max(40, TEXT_MAX_W - iconTrayW - markerTrayW)
+  const lineCount = countWrappedLines(node.text || '', fontSize, NODE_FONT_WEIGHTS[t], wrapW)
   // Title-row height reserved in the layout.  `heightAt()` returns
   // the full single-row node height per tier (e.g. 40 px at
   // depth 1), which is right for a text-only node.  But when a
@@ -290,30 +384,7 @@ function calcNodeSize(node: MindMapNode, level: number, baseFontSize: number, ri
   const textH = hasAboveRichForH
     ? Math.ceil(fontSize * 1.2) + 6 + Math.ceil(fontSize * 1.2 * (lineCount - 1))
     : heightAt(level, baseFontSize) + Math.ceil(fontSize * 1.2 * (lineCount - 1))
-  // Reserve space for the inline icons: each link/note icon is
-  // 16px + 4px gap (only between adjacent icons; no trailing gap
-  // — the text label sits right after the last icon).
-  let iconTrayW = 0
-  if (node.link) iconTrayW += ICON_SLOT
-  if (node.note) iconTrayW += ICON_SLOT
-  if (iconTrayW > 0) {
-    // First icon sits to the right of the label with ICON_GAP
-    // between them; subsequent icons add another ICON_GAP each.
-    const iconCount = (node.link ? 1 : 0) + (node.note ? 1 : 0)
-    iconTrayW += ICON_GAP * iconCount
-  }
-  // Marker icons sit to the LEFT of the text label.  Each marker
-  // is 14px wide with a 2px gap between adjacent markers and a 4px
-  // gap before the text label.  The layout reserves this width so
-  // the SVG edge anchor (computed from n.width) doesn't pierce
-  // the marker row.
-  const MARKER_SLOT = 14
-  const MARKER_GAP = 2
-  let markerTrayW = 0
-  if (node.markers && node.markers.length > 0) {
-    markerTrayW = node.markers.length * MARKER_SLOT +
-      (node.markers.length - 1) * MARKER_GAP + ICON_GAP
-  }
+  // （iconTrayW / markerTrayW 已在上面算好，这里直接用）
   // Tags render as a row of small pills BELOW the title.  Reserve
   // vertical space so the box grows to fit them.
   const TAG_ROW_H = 18
