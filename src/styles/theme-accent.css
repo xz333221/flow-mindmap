@@ -1,0 +1,43 @@
+/* 品牌强调色：不分主题。宿主在 .zm-mindmap 上设 --zm-accent 即可整体换色。
+ * 由 scripts/gen-theme-dark.mjs 生成。 */
+.zm-mindmap .zm-tb-zoom:hover { color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-settings-number:focus { border-color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-select:focus, .zm-mindmap .zm-select:hover { border-color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-slider input[type='range']::-webkit-slider-thumb { border: 2px solid var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-slider input[type='range']::-webkit-slider-thumb:hover { border-color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-slider input[type='range']::-moz-range-thumb { border: 2px solid var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-toggle.is-on { background: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-line-style-btn.is-on { border-color: var(--zm-accent, #3b82f6); background: color-mix(in srgb, var(--zm-accent, #3b82f6) 12%, transparent); color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-palette-option.is-active { border-color: var(--zm-accent, #3b82f6); background: color-mix(in srgb, var(--zm-accent, #3b82f6) 12%, transparent); box-shadow: 0 0 0 1px var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-palette-textarea:focus { border-color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-palette-add { color: var(--zm-accent, #3b82f6); border: 1px dashed color-mix(in srgb, var(--zm-accent, #3b82f6) 32%, transparent) }
+.zm-mindmap .zm-palette-add:hover { background: color-mix(in srgb, var(--zm-accent, #3b82f6) 12%, transparent); border-color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-data-btn.is-primary { background: var(--zm-accent, #3b82f6); border-color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-data-btn.is-primary:hover { background: var(--zm-accent, #3b82f6); border-color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-data-btn.is-active { background: color-mix(in srgb, var(--zm-accent, #3b82f6) 12%, transparent); color: var(--zm-accent, #3b82f6); border-color: color-mix(in srgb, var(--zm-accent, #3b82f6) 32%, transparent) }
+.zm-mindmap .zm-data-btn.is-primary { background: var(--zm-accent, #3b82f6); border-color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-data-btn.is-primary:hover { background: var(--zm-accent, #3b82f6); border-color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-data-search:focus-within, .zm-mindmap .zm-data-search.is-active { border-color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-data-paste textarea:focus { border-color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-md-btn.is-primary { background: var(--zm-accent, #3b82f6); border-color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-md-btn.is-primary:hover:not(:disabled) { background: var(--zm-accent, #3b82f6); border-color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-note-textarea:focus { border-color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-note-preview-toggle { color: var(--zm-accent, #3b82f6); border: 1px solid color-mix(in srgb, var(--zm-accent, #3b82f6) 32%, transparent) }
+.zm-mindmap .zm-note-preview-toggle:hover { background: color-mix(in srgb, var(--zm-accent, #3b82f6) 12%, transparent) }
+.zm-mindmap .zm-note-preview-body a { color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-note-input:focus { border-color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-note-add-chip:hover { color: var(--zm-accent, #3b82f6); background: color-mix(in srgb, var(--zm-accent, #3b82f6) 12%, transparent) }
+.zm-mindmap .zm-note-link-chip { background: color-mix(in srgb, var(--zm-accent, #3b82f6) 12%, transparent); border: 1px solid color-mix(in srgb, var(--zm-accent, #3b82f6) 32%, transparent); color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-note-link-chip:hover { background: color-mix(in srgb, var(--zm-accent, #3b82f6) 20%, transparent) }
+.zm-mindmap .zm-note-action-btn { background: var(--zm-accent, #3b82f6); border: 1px solid var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-outline-search-input:focus { border-color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-outline-row.is-selected { background: color-mix(in srgb, var(--zm-accent, #3b82f6) 12%, transparent); color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-outline-row.is-selected .zm-outline-toggle, .zm-mindmap .zm-outline-row.is-selected .zm-outline-dot, .zm-mindmap .zm-outline-row.is-selected .zm-outline-row-copy, .zm-mindmap .zm-outline-row.is-selected .zm-outline-row-action { color: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-outline-row.is-drag-over-before::before, .zm-mindmap .zm-outline-row.is-drag-over-after::after { background: var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-outline-row.is-drag-over-child { background: color-mix(in srgb, var(--zm-accent, #3b82f6) 20%, transparent) !important; outline: 2px solid var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-outline-input { border: 1px solid var(--zm-accent, #3b82f6) }
+.zm-mindmap .zm-outline-row-action:hover { background: color-mix(in srgb, var(--zm-accent, #3b82f6) 20%, transparent); color: var(--zm-accent, #3b82f6); border-color: color-mix(in srgb, var(--zm-accent, #3b82f6) 32%, transparent) }
+.zm-mindmap .zm-jtv-thumb-link { color: var(--zm-accent, #3b82f6) }
+
+/* 选中框属于节点渲染，生成器按规则跳过了，这里手工补上 */
+.zm-mindmap .zm-node.is-selected { outline-color: var(--zm-accent, #3b82f6); }

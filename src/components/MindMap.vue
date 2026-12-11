@@ -5795,6 +5795,9 @@ onMounted(() => {
 
 <style>
 @import 'highlight.js/styles/github.css';
+/* 控件层暗色主题：必须排在组件自身样式之后由构建合并，这里用 @import 引入 */
+@import '../styles/theme-dark.css';
+@import '../styles/theme-accent.css';
 
 .zm-mindmap {
   position: relative;
