@@ -1005,3 +1005,51 @@ describe('theme skins', () => {
     expect(rootEl(wrapper).style.background).toBe('#123456')
   })
 })
+
+describe('autoOpenNote prop', () => {
+  const dataWithNote = (): MindMapNode => ({
+    id: 'root',
+    text: 'Root',
+    children: [
+      { id: 'n', text: 'With note', note: { text: 'hello' }, children: [] },
+    ],
+  })
+
+  function noteDrawerOpen(wrapper: ReturnType<typeof mount>): boolean {
+    return wrapper
+      .findAll('.zm-drawer-title')
+      .some((t) => t.text() === '节点内容')
+  }
+
+  it('default (autoOpenNote omitted): selecting a node with content opens the note drawer', async () => {
+    const wrapper = mount(MindMap, { props: { data: dataWithNote() } })
+    await flushPromises()
+    expect(noteDrawerOpen(wrapper)).toBe(false)
+
+    await clickNode(wrapper, 'n')
+    await flushPromises()
+    expect(noteDrawerOpen(wrapper)).toBe(true)
+  })
+
+  it('autoOpenNote=false: selecting a node with content does not open the note drawer', async () => {
+    const wrapper = mount(MindMap, {
+      props: { data: dataWithNote(), autoOpenNote: false },
+    })
+    await flushPromises()
+
+    await clickNode(wrapper, 'n')
+    await flushPromises()
+    expect(noteDrawerOpen(wrapper)).toBe(false)
+  })
+
+  it('autoOpenNote=false: clicking the node note button still opens the drawer', async () => {
+    const wrapper = mount(MindMap, {
+      props: { data: dataWithNote(), autoOpenNote: false },
+    })
+    await flushPromises()
+
+    await wrapper.find('.zm-node-note-btn').trigger('click')
+    await flushPromises()
+    expect(noteDrawerOpen(wrapper)).toBe(true)
+  })
+})

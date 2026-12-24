@@ -103,8 +103,18 @@ const props = withDefaults(
      * canvas-outline / edit-note events themselves.
      */
     builtInDrawers?: boolean
+    /**
+     * When true (default), selecting a node that has content
+     * (note / link / image / rich text / markers / tags) automatically
+     * opens the right-side "节点内容" (note) drawer.  Set to false to
+     * keep the drawer closed on selection; it still opens when the
+     * user explicitly triggers `edit-note` or clicks the node's note
+     * button / context-menu "添加笔记".  Only applies when
+     * `builtInDrawers` is true.
+     */
+    autoOpenNote?: boolean
   }>(),
-  { previewMode: false, hideCanvasActions: false, builtInDrawers: true }
+  { previewMode: false, hideCanvasActions: false, builtInDrawers: true, autoOpenNote: true }
 )
 
 const emit = defineEmits<{
@@ -2498,7 +2508,7 @@ function emitSelection() {
   }
   // Built-in drawer auto-open: when a node with content is selected,
   // open the note drawer (mirrors the package's App.vue behavior).
-  if (props.builtInDrawers && !props.previewMode && arr.length > 0) {
+  if (props.builtInDrawers && props.autoOpenNote && !props.previewMode && arr.length > 0) {
     const primary = arr[0]
     if (!_showNote.value && nodeHasContent(primary.id)) {
       _closeRightDrawers()
