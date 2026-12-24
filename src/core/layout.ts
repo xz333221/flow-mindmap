@@ -254,39 +254,57 @@ function tokenize(seg: string): string[] {
       out.push(ch)
     } else {
       buf += ch
+      // 浏览器允许在 hyphen 后断行，把 `-` 留在当前 token 尾部后收口。
+      // `/` `\` `.` `_` 后不允许断行，继续留在同一 token 里。
+      if (ch === '-') {
+        out.push(buf)
+        buf = ''
+      }
     }
   }
   if (buf) out.push(buf)
   return out
 }
 
-export function countWrappedLines(text: string, fontSize: number, fontWeight: number, maxW: number): number {
-  const ctx = measureCtx()
-  ctx.font = fontSpec(fontSize, fontWeight)
+/** 按 CSS 断行规则模拟换行，返回总行数和换行后最宽一行的宽度。 */
+function wrapText(text: string, fontSize: number, fontWeight: number, maxW: number): { lineCount: number; maxLineW: number } {
   let total = 0
+  let maxLineW = 0
   for (const seg of String(text || '').split('\n')) {
     if (!seg) { total += 1; continue }
     const tokens = tokenize(seg)
+    const widths = tokens.map((tk) => measureText(tk, fontSize, fontWeight))
     let cur = 0
     let lines = 1
+    let widest = 0
     for (let i = 0; i < tokens.length; i++) {
-      const w = ctx.measureText(tokens[i]).width
+      const w = widths[i]
       if (cur > 0 && cur + w > maxW) {
         // 贪心断行 + 中文禁则：下一行行首不能是收尾标点，
         // 当前行行尾不能是起始标点 —— 命中就把前一个 token 一起带下去。
         let breakAt = i
         if (i > 0 && NO_LINE_START.test(tokens[i])) breakAt = i - 1
         else if (i > 0 && NO_LINE_END.test(tokens[i - 1])) breakAt = i - 1
+        // 上一行要扣掉被带到下一行的 token 宽度。
+        let prevW = cur
+        for (let j = breakAt; j < i; j++) prevW -= widths[j]
+        if (prevW > widest) widest = prevW
         lines += 1
         cur = 0
-        for (let j = breakAt; j <= i; j++) cur += ctx.measureText(tokens[j]).width
+        for (let j = breakAt; j <= i; j++) cur += widths[j]
       } else {
         cur += w
       }
     }
+    if (cur > widest) widest = cur
+    if (widest > maxLineW) maxLineW = widest
     total += lines
   }
-  return Math.max(1, total)
+  return { lineCount: Math.max(1, total), maxLineW }
+}
+
+export function countWrappedLines(text: string, fontSize: number, fontWeight: number, maxW: number): number {
+  return wrapText(text, fontSize, fontWeight, maxW).lineCount
 }
 
 // =====================================================================
@@ -332,9 +350,7 @@ function clamp(v: number, lo: number, hi: number): number {
 function calcNodeSize(node: MindMapNode, level: number, baseFontSize: number, richHeights?: Record<string, number>, richWidths?: Record<string, number>): { w: number; h: number } {
   const t = tierFor(level)
   const fontSize = fontAt(level, baseFontSize)
-  const textW = Math.min(measureText(node.text || '', fontSize, NODE_FONT_WEIGHTS[t]), TEXT_MAX_W)
   const pad = padPx(level, baseFontSize)
-  const textWWithPad = Math.ceil(textW + pad * 2 + NODE_BORDER * 2)
   // 图标托盘 / 标记托盘要先算：它们和文字标签同处 `.zm-text`
   // （max-width 200px），标签真正能用的断行宽度得减掉这部分。
   let iconTrayW = 0
@@ -354,8 +370,12 @@ function calcNodeSize(node: MindMapNode, level: number, baseFontSize: number, ri
 
   // 真实断行行数：逐 token 模拟 CSS 断行，而不是 ceil(宽 / 200) —— 后者会少算一行，
   // 节点高度不够，`.zm-text` 的 overflow:hidden 就把首尾两行裁掉一半。
+  // 宽度按换行后最宽的一行（而不是整段文本宽或被 200 截断），
+  // 否则短行文本会在节点右侧空出一块。
   const wrapW = Math.max(40, TEXT_MAX_W - iconTrayW - markerTrayW)
-  const lineCount = countWrappedLines(node.text || '', fontSize, NODE_FONT_WEIGHTS[t], wrapW)
+  const { lineCount, maxLineW } = wrapText(node.text || '', fontSize, NODE_FONT_WEIGHTS[t], wrapW)
+  const textW = Math.min(maxLineW, wrapW)
+  const textWWithPad = Math.ceil(textW + pad * 2 + NODE_BORDER * 2)
   // Title-row height reserved in the layout.  `heightAt()` returns
   // the full single-row node height per tier (e.g. 40 px at
   // depth 1), which is right for a text-only node.  But when a
