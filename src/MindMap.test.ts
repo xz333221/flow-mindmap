@@ -289,13 +289,18 @@ describe('drag-to-reparent', () => {
 
 /** Dispatch a MouseEvent with the given clientX/Y and shiftKey on
  *  the wrapper (MindMap listens for click on .zm-node). */
-async function clickNode(wrapper: ReturnType<typeof mount>, id: string, opts: { shift?: boolean } = {}) {
+async function clickNode(
+  wrapper: ReturnType<typeof mount>,
+  id: string,
+  opts: { shift?: boolean; ctrl?: boolean } = {},
+) {
   const el = nodeEl(wrapper, id)
   await el.trigger('click', {
     button: 0,
     clientX: 0,
     clientY: 0,
     shiftKey: !!opts.shift,
+    ctrlKey: !!opts.ctrl,
   })
 }
 
@@ -332,6 +337,21 @@ describe('multi-select', () => {
 
     // Toggling 'a' off via shift+click — 'b' remains selected.
     await clickNode(wrapper, 'a', { shift: true })
+    expect(nodeEl(wrapper, 'a').classes()).not.toContain('is-selected')
+    expect(nodeEl(wrapper, 'b').classes()).toContain('is-selected')
+  })
+
+  it('ctrl+click toggles membership just like shift+click', async () => {
+    const wrapper = mount(MindMap, { props: { data: sampleData() } })
+    await flushPromises()
+
+    await clickNode(wrapper, 'a')
+    await clickNode(wrapper, 'b', { ctrl: true })
+    expect(nodeEl(wrapper, 'a').classes()).toContain('is-selected')
+    expect(nodeEl(wrapper, 'b').classes()).toContain('is-selected')
+
+    // Ctrl+click an already-selected node removes it from the set.
+    await clickNode(wrapper, 'a', { ctrl: true })
     expect(nodeEl(wrapper, 'a').classes()).not.toContain('is-selected')
     expect(nodeEl(wrapper, 'b').classes()).toContain('is-selected')
   })

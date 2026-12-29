@@ -13,6 +13,8 @@ const props = withDefaults(
     data: MindMapNode
     /** Highlight the node with this id (the one selected on the main canvas). */
     selectedId?: string | null
+    /** Full multi-select set — every member row is highlighted. */
+    selectedIds?: Set<string>
     /** When true, hide a node's children in the outline. */
     collapsedIds?: Set<string>
     /** Read-only — disables editing / add / drag.  Default false. */
@@ -20,11 +22,11 @@ const props = withDefaults(
     /** Show sibling index (1., 2., …) next to each row.  Default false. */
     showIndex?: boolean
   }>(),
-  { selectedId: null, collapsedIds: () => new Set<string>(), readonly: false, showIndex: false }
+  { selectedId: null, selectedIds: undefined, collapsedIds: () => new Set<string>(), readonly: false, showIndex: false }
 )
 
 const emit = defineEmits<{
-  (e: 'select', node: MindMapNode): void
+  (e: 'select', node: MindMapNode, mods?: { shift?: boolean; ctrl?: boolean; meta?: boolean }): void
   (e: 'toggleCollapse', id: string): void
   /** Inline edit finished (Enter / blur).  text may equal the old value. */
   (e: 'edit', payload: { id: string; text: string }): void
@@ -413,7 +415,7 @@ async function copyOutline() {
         :data-outline-id="row.id"
         class="zm-outline-row"
         :class="{
-          'is-selected': row.id === selectedId,
+          'is-selected': props.selectedIds ? props.selectedIds.has(row.id) : row.id === selectedId,
           'is-root': row.depth === 0,
           'is-editing': editingId === row.id,
           'is-search-hit': searchMatchIds.has(row.id),
@@ -424,7 +426,7 @@ async function copyOutline() {
         }"
         :style="{ paddingLeft: 12 + row.depth * 16 + 'px' }"
         draggable="true"
-        @click="emit('select', row.node)"
+        @click="(e) => emit('select', row.node, { shift: e.shiftKey, ctrl: e.ctrlKey, meta: e.metaKey })"
         @dblclick="startEdit(row)"
         @dragstart="(e) => onDragStart(e, row)"
         @dragend="onDragEnd"

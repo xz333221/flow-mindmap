@@ -596,6 +596,13 @@ onBeforeUnmount(() => document.removeEventListener('fullscreenchange', onFullscr
 
 function onNodeContextMenu(e: MouseEvent, n: LayoutNode) {
   if (props.previewMode) return
+  // macOS fires contextmenu (button 0) for Ctrl+click; on the canvas
+  // Ctrl+click is the additive multi-select gesture, so swallow the
+  // native menu and leave the selection alone.
+  if (e.ctrlKey && e.button === 0) {
+    e.preventDefault()
+    return
+  }
   e.preventDefault()
   e.stopPropagation()
   // Mutual exclusion: dismiss any open canvas menu so two menus
@@ -788,7 +795,18 @@ function _onRichSet(payload: { kind: 'code' | 'table'; raw: string; lang?: strin
   applyNodeRichContent(id, payload)
 }
 
-function _onOutlineSelect(node: MindMapNode) {
+function _onOutlineSelect(node: MindMapNode, mods?: { shift?: boolean; ctrl?: boolean; meta?: boolean }) {
+  // Ctrl / Cmd / Shift-click in the outline toggles membership in the
+  // multi-select set, same as on the canvas.
+  if (mods && (mods.shift || mods.ctrl || mods.meta)) {
+    const next = new Set(selectedIds.value)
+    if (next.has(node.id)) next.delete(node.id)
+    else next.add(node.id)
+    selectedIds.value = next
+    selectedRelationId.value = null
+    emitSelection()
+    return
+  }
   const el = document.querySelector(`[data-node-id="${node.id}"]`) as HTMLElement | null
   if (el) el.click()
 }
@@ -2835,7 +2853,7 @@ function onNodeClick(e: MouseEvent, n: LayoutNode) {
   // pointerdown handler does NOT touch selection anymore (see
   // `onNodePointerDown` comment), so a plain click-without-drag
   // path is `pointerdown (no-op) → click (this handler)`.
-  if (e.shiftKey) {
+  if (e.shiftKey || e.ctrlKey || e.metaKey) {
     const next = new Set(selectedIds.value)
     if (next.has(n.id)) next.delete(n.id)
     else next.add(n.id)
@@ -3696,7 +3714,7 @@ function onCanvasMouseDown(e: MouseEvent) {
   const rect = wrapperRef.value!.getBoundingClientRect()
   const wx = (e.clientX - rect.left - panZoom.offsetX.value) / panZoom.scale.value
   const wy = (e.clientY - rect.top - panZoom.offsetY.value) / panZoom.scale.value
-  panZoom.startMarquee(wx, wy, { shift: e.shiftKey })
+  panZoom.startMarquee(wx, wy, { shift: e.shiftKey || e.ctrlKey || e.metaKey })
 }
 
 function onCanvasClick(e: MouseEvent) {
@@ -5717,6 +5735,7 @@ onMounted(() => {
         <Outline
           :data="dataRef"
           :selected-id="selectedId"
+          :selected-ids="selectedIds"
           :collapsed-ids="_outlineCollapsed"
           :show-index="showOrderBadge"
           @select="_onOutlineSelect"
