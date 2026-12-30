@@ -103,10 +103,19 @@ async function paintMermaid() {
       b.innerHTML = svg
       b.classList.add('is-rendered')
       b.classList.remove('is-error')
+      // 默认缩到面板宽度；点一下切原始尺寸（横向滚动）看细节
+      b.title = '点击切换 原始尺寸 / 适应宽度'
+      if (!b.dataset.zmZoomBound) {
+        b.dataset.zmZoomBound = '1'
+        b.addEventListener('click', () => {
+          if (b.classList.contains('is-rendered')) b.classList.toggle('is-zoomed')
+        })
+      }
     } catch (err) {
       if (token !== mermaidToken) return
       const msg = err instanceof Error ? err.message : String(err)
       b.classList.remove('is-rendered')
+      b.classList.remove('is-zoomed')
       b.classList.add('is-error')
       b.textContent = `Mermaid 渲染失败：${msg}\n\n${src}`
     }
@@ -978,11 +987,19 @@ const summary = computed(() => {
 }
 .zm-note-preview-body .zm-mermaid svg {
   display: block;
-  /* 图表按原始尺寸渲染（useMaxWidth: false），容器横向滚动，
-     不强行缩到抽屉宽度 —— 360px 下缩完字会小到看不清 */
-  max-width: none;
+  /* 默认缩到面板宽度显示整张图；点一下切 is-zoomed 按原始尺寸看细节 */
+  max-width: 100%;
   height: auto;
   margin: 0 auto;
+}
+.zm-note-preview-body .zm-mermaid.is-zoomed svg {
+  max-width: none;
+}
+.zm-note-preview-body .zm-mermaid.is-rendered {
+  cursor: zoom-in;
+}
+.zm-note-preview-body .zm-mermaid.is-rendered.is-zoomed {
+  cursor: zoom-out;
 }
 .zm-note-preview-body .zm-mermaid.is-error {
   color: #b91c1c;
