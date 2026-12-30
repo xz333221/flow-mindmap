@@ -163,6 +163,8 @@
 .zm-mindmap[data-theme='dark'] .zm-note-action-btn { color: var(--zm-surface, #11141a); background: var(--zm-accent, #3b82f6); border: 1px solid var(--zm-accent, #3b82f6) }
 .zm-mindmap[data-theme='dark'] .zm-note-action-btn.is-danger { color: #ff6b6b; background: var(--zm-surface, #11141a); border-color: rgba(255, 107, 107, 0.4) }
 .zm-mindmap[data-theme='dark'] .zm-note-action-btn.is-danger:hover { background: rgba(255, 107, 107, 0.14) }
+.zm-mindmap[data-theme='dark'] .zm-note-preview-body .zm-mermaid { background: var(--zm-surface-2, #0e1015); border: 1px solid var(--zm-border, #22262e); color: var(--zm-text, #f3f5f8) }
+.zm-mindmap[data-theme='dark'] .zm-note-preview-body .zm-mermaid.is-error { color: #ff6b6b; border-color: rgba(255, 107, 107, 0.4); background: rgba(255, 107, 107, 0.12) }
 .zm-mindmap[data-theme='dark'] .zm-outline-search-icon { color: var(--zm-text-3, #5d6674) }
 .zm-mindmap[data-theme='dark'] .zm-outline-search-input { color: var(--zm-text, #f3f5f8); background: var(--zm-surface-2, #0e1015); border: 1px solid var(--zm-border, #22262e) }
 .zm-mindmap[data-theme='dark'] .zm-outline-search-input:focus { border-color: var(--zm-accent, #3b82f6); background: var(--zm-surface, #11141a) }
@@ -212,3 +214,6 @@
 /* 面板里的分隔线与次级文字 */
 .zm-mindmap[data-theme='dark'] .zm-settings-divider,
 .zm-mindmap[data-theme='dark'] .zm-drawer-header { border-color: var(--zm-border, #22262e); }
+/* 渲染完成的 mermaid 图不该再套占位框（暗色占位样式优先级更高，这里补一刀） */
+.zm-mindmap[data-theme='dark'] .zm-note-preview-body .zm-mermaid.is-rendered { background: transparent; border-color: transparent; }
+

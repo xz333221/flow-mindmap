@@ -35,6 +35,13 @@ const props = defineProps<{
    *  panel uses this as a "focus the textarea" signal so the
    *  user can start typing immediately after picking a node. */
   focusTick?: number
+  /** Optional async renderer for mermaid diagrams.  Receives the raw
+   *  diagram source and returns SVG markup; supplied by the host
+   *  through the MindMap `mermaidRender` prop. */
+  mermaidRender?: (code: string, ctx: { dark: boolean }) => Promise<string>
+  /** Whether the surrounding canvas is dark — forwarded to the
+   *  mermaid renderer so diagrams pick the matching theme. */
+  mermaidDark?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -70,6 +77,56 @@ const showPreview = ref(true)
 function togglePreview() {
   showPreview.value = !showPreview.value
 }
+
+// ---------------------------------------------------------------------------
+// Mermaid: the preview HTML carries <div class="zm-mermaid"> source
+// blocks (see useMarkdown).  When the host supplied a renderer we walk
+// those blocks after each v-html paint and swap in the SVG.  Without a
+// renderer they stay readable as monospaced source.
+// ---------------------------------------------------------------------------
+const previewRef = ref<HTMLElement | null>(null)
+let mermaidToken = 0
+
+async function paintMermaid() {
+  const host = previewRef.value
+  const render = props.mermaidRender
+  if (!host || !render) return
+  const blocks = Array.from(host.querySelectorAll<HTMLElement>('.zm-mermaid'))
+  if (!blocks.length) return
+  const token = ++mermaidToken
+  for (const b of blocks) {
+    const src = b.textContent ?? ''
+    if (!src.trim()) continue
+    try {
+      const svg = await render(src, { dark: !!props.mermaidDark })
+      if (token !== mermaidToken) return
+      b.innerHTML = svg
+      b.classList.add('is-rendered')
+      b.classList.remove('is-error')
+    } catch (err) {
+      if (token !== mermaidToken) return
+      const msg = err instanceof Error ? err.message : String(err)
+      b.classList.remove('is-rendered')
+      b.classList.add('is-error')
+      b.textContent = `Mermaid 渲染失败：${msg}\n\n${src}`
+    }
+  }
+}
+
+// Re-sync the preview HTML whenever the draft, the preview toggle or
+// the surrounding theme changes (v-html alone won't re-parse when only
+// the theme flipped), then (re)paint any mermaid blocks.
+watch(
+  [noteHtml, showPreview, () => props.mermaidDark],
+  async () => {
+    await nextTick()
+    const host = previewRef.value
+    if (!host) return
+    host.innerHTML = noteHtml.value
+    await paintMermaid()
+  },
+  { immediate: true, flush: 'post' }
+)
 
 watch(
   () => [props.selectedNode?.id, props.selectedNode?.note?.text],
@@ -305,6 +362,7 @@ const summary = computed(() => {
             <div v-if="showPreview" class="zm-note-preview">
               <div
                 v-if="!isEmpty"
+                ref="previewRef"
                 class="zm-note-preview-body"
                 v-html="noteHtml"
               ></div>
@@ -892,5 +950,44 @@ const summary = computed(() => {
 .zm-note-action-btn.is-danger:hover {
   background: #fee2e2;
   border-color: #f87171;
+}
+
+/* Mermaid diagram block: source-styled until the host renderer swaps
+   in the SVG, then plain flow so the diagram can size itself. */
+.zm-note-preview-body .zm-mermaid {
+  margin: 6px 0;
+  padding: 8px 10px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  color: #1e293b;
+  font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre;
+  overflow-x: auto;
+}
+.zm-note-preview-body .zm-mermaid.is-rendered {
+  padding: 6px 4px;
+  background: transparent;
+  border-color: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: normal;
+}
+.zm-note-preview-body .zm-mermaid svg {
+  display: block;
+  /* 图表按原始尺寸渲染（useMaxWidth: false），容器横向滚动，
+     不强行缩到抽屉宽度 —— 360px 下缩完字会小到看不清 */
+  max-width: none;
+  height: auto;
+  margin: 0 auto;
+}
+.zm-note-preview-body .zm-mermaid.is-error {
+  color: #b91c1c;
+  border-color: #fca5a5;
+  background: #fef2f2;
+  white-space: pre-wrap;
 }
 </style>

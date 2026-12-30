@@ -113,6 +113,13 @@ const props = withDefaults(
      * `builtInDrawers` is true.
      */
     autoOpenNote?: boolean
+    /**
+     * Optional async renderer for mermaid diagrams in node notes.
+     * Receives the raw diagram source plus whether the canvas is
+     * dark, and returns SVG markup.  Without it, mermaid blocks in
+     * the note preview stay as monospaced source text.
+     */
+    mermaidRender?: (code: string, ctx: { dark: boolean }) => Promise<string>
   }>(),
   { previewMode: false, hideCanvasActions: false, builtInDrawers: true, autoOpenNote: true }
 )
@@ -5791,6 +5798,8 @@ onMounted(() => {
         <NotePanel
           :selected-node="_selectedNode"
           :focus-tick="_noteFocusTick"
+          :mermaid-render="mermaidRender"
+          :mermaid-dark="isDarkMode"
           @apply="_onNoteApply"
           @remove="_onNoteRemove"
           @set-link="_onLinkSet"

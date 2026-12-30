@@ -245,6 +245,9 @@ const manual = `
 /* 面板里的分隔线与次级文字 */
 .zm-mindmap[data-theme='dark'] .zm-settings-divider,
 .zm-mindmap[data-theme='dark'] .zm-drawer-header { border-color: var(--zm-border, #22262e); }
+/* 渲染完成的 mermaid 图不该再套占位框（暗色占位样式优先级更高，这里补一刀） */
+.zm-mindmap[data-theme='dark'] .zm-note-preview-body .zm-mermaid.is-rendered { background: transparent; border-color: transparent; }
+
 `
 const out = header + chunks.join('\n') + '\n' + manual
 fs.mkdirSync(path.join(ROOT, 'src/styles'), { recursive: true })

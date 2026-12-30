@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import MindMap from './components/MindMap.vue'
+import NotePanel from './components/NotePanel.vue'
 import { layout } from './core/layout'
 import type { MindMapNode } from './types'
 
@@ -1073,3 +1074,37 @@ describe('autoOpenNote prop', () => {
     expect(noteDrawerOpen(wrapper)).toBe(true)
   })
 })
+
+describe('mermaidRender prop', () => {
+  const dataWithMermaidNote = (): MindMapNode => ({
+    id: 'root',
+    text: 'Root',
+    children: [
+      { id: 'n', text: 'Mermaid', note: { text: 'flowchart LR\n  A --> B' }, children: [] },
+    ],
+  })
+
+  it('forwards mermaidRender + the dark flag to the note panel', async () => {
+    const render = async () => '<svg class="mm-test"></svg>'
+    const wrapper = mount(MindMap, {
+      props: { data: dataWithMermaidNote(), mermaidRender: render },
+    })
+    await flushPromises()
+
+    await clickNode(wrapper, 'n')
+    await flushPromises()
+
+    const panel = wrapper.findComponent(NotePanel)
+    expect(panel.exists()).toBe(true)
+    expect(panel.props('mermaidRender')).toBe(render)
+    expect(panel.props('mermaidDark')).toBe(false)
+
+    const exposed = wrapper.vm as unknown as {
+      applySettings: (s: Record<string, unknown>) => void
+    }
+    exposed.applySettings({ themeMode: 'dark' })
+    await flushPromises()
+    expect(panel.props('mermaidDark')).toBe(true)
+  })
+})
+
