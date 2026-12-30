@@ -120,6 +120,7 @@
 .zm-mindmap[data-theme='dark'] .zm-md-textarea:focus { background: var(--zm-surface-2, #0e1015) }
 .zm-mindmap[data-theme='dark'] .zm-md-preview-body { background: var(--zm-surface, #11141a); border-bottom: 1px solid var(--zm-border, #22262e) }
 .zm-mindmap[data-theme='dark'] .zm-md-footer { background: var(--zm-surface-2, #0e1015); border-top: 1px solid var(--zm-border, #22262e) }
+.zm-mindmap[data-theme='dark'] .zm-note-panel { background: var(--zm-surface-2, #0e1015) }
 .zm-mindmap[data-theme='dark'] .zm-note-empty { color: var(--zm-text-2, #9aa3b2) }
 .zm-mindmap[data-theme='dark'] .zm-note-hint { color: var(--zm-text-3, #5d6674) }
 .zm-mindmap[data-theme='dark'] .zm-note-header { background: var(--zm-surface, #11141a); border: 1px solid var(--zm-border, #22262e) }

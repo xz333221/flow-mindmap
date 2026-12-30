@@ -128,7 +128,13 @@ function extractStyles(src) {
   let m
   while ((m = re.exec(src))) blocks.push(m[1])
   // 注释必须先剥掉，否则会被当成选择器的一部分
-  return blocks.join('\n').replace(/\/\*[\s\S]*?\*\//g, '')
+  return blocks
+    .join('\n')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    // @import / @charset 以 `;` 结尾、没有 `{`，留在文档开头会和紧随其后的
+    // 第一条规则拼成一个选择器（如 "@import ...; .zm-note-panel"），
+    // 整条规则会被当成 @ 规则跳过 —— 先剥掉它们。
+    .replace(/@(import|charset)[^;]*;/g, '')
 }
 
 function parseRules(css) {
