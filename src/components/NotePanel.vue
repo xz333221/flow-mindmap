@@ -147,7 +147,7 @@ function openMermaidZoom(block: HTMLElement) {
   if (!block.querySelector('svg')) return
   zoomSvgHtml.value = block.innerHTML
   zoomOpen.value = true
-  window.addEventListener('keydown', onZoomKeydown)
+  window.addEventListener('keydown', onZoomKeydown, true)
   nextTick(() => {
     const svg = zoomCanvasRef.value?.querySelector('svg')
     if (!svg) return
@@ -161,7 +161,7 @@ function closeMermaidZoom() {
   zoomOpen.value = false
   zoomSvgHtml.value = ''
   zoomDrag = null
-  window.removeEventListener('keydown', onZoomKeydown)
+  window.removeEventListener('keydown', onZoomKeydown, true)
 }
 
 function fitMermaidZoom() {
@@ -247,8 +247,10 @@ function onZoomDblClick() {
 }
 
 function onZoomKeydown(e: KeyboardEvent) {
+  // 查看器打开期间吞掉键盘事件，别让底层画布的快捷键 / Esc 关抽屉一起响应
+  e.stopPropagation()
   if (e.key === 'Escape') {
-    e.stopPropagation()
+    e.preventDefault()
     closeMermaidZoom()
   } else if (e.key === '+' || e.key === '=') {
     zoomBy(1.25)
@@ -259,7 +261,7 @@ function onZoomKeydown(e: KeyboardEvent) {
   }
 }
 
-onBeforeUnmount(() => window.removeEventListener('keydown', onZoomKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onZoomKeydown, true))
 
 // Re-sync the preview HTML whenever the draft, the preview toggle or
 // the surrounding theme changes (v-html alone won't re-parse when only
@@ -1173,13 +1175,13 @@ const summary = computed(() => {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: rgba(248, 250, 252, 0.97);
+  background: #f8fafc;
   touch-action: none;
   cursor: grab;
   user-select: none;
 }
 .zm-mermaid-zoom.is-dark {
-  background: rgba(9, 11, 16, 0.94);
+  background: #090b10;
 }
 .zm-mermaid-zoom:active {
   cursor: grabbing;
