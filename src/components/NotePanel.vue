@@ -13,7 +13,7 @@
  * Sections that aren't set on the selected node are hidden, so
  * the panel collapses to just the note when nothing else exists.
  */
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import type { MindMapNode } from '../types'
 import { useAutosize } from '../composables/useAutosize'
 import {
@@ -103,12 +103,12 @@ async function paintMermaid() {
       b.innerHTML = svg
       b.classList.add('is-rendered')
       b.classList.remove('is-error')
-      // 默认缩到面板宽度；点一下切原始尺寸（横向滚动）看细节
-      b.title = '点击切换 原始尺寸 / 适应宽度'
+      // 默认缩到面板宽度；点一下全屏放大查看（滚轮缩放 / 拖动平移）
+      b.title = '点击全屏查看'
       if (!b.dataset.zmZoomBound) {
         b.dataset.zmZoomBound = '1'
         b.addEventListener('click', () => {
-          if (b.classList.contains('is-rendered')) b.classList.toggle('is-zoomed')
+          if (b.classList.contains('is-rendered')) openMermaidZoom(b)
         })
       }
     } catch (err) {
@@ -121,6 +121,145 @@ async function paintMermaid() {
     }
   }
 }
+
+// ---------------------------------------------------------------------------
+// Mermaid fullscreen viewer: clicking a rendered diagram opens a
+// full-viewport lightbox — the node drawer is far too narrow to read a
+// big flowchart.  Wheel = zoom at cursor, drag = pan, Esc / backdrop =
+// close; double click toggles 适应屏幕 / 100%.
+// ---------------------------------------------------------------------------
+const zoomOpen = ref(false)
+const zoomOverlayRef = ref<HTMLElement | null>(null)
+const zoomCanvasRef = ref<HTMLElement | null>(null)
+const zoomSvgHtml = ref('')
+const zoomScale = ref(1)
+const zoomTx = ref(0)
+const zoomTy = ref(0)
+let zoomFit = 1
+let zoomDrag: { x: number; y: number; tx: number; ty: number } | null = null
+let zoomMoved = false
+
+const zoomCanvasStyle = computed(() => ({
+  transform: `translate(${zoomTx.value}px, ${zoomTy.value}px) scale(${zoomScale.value})`,
+}))
+
+function openMermaidZoom(block: HTMLElement) {
+  if (!block.querySelector('svg')) return
+  zoomSvgHtml.value = block.innerHTML
+  zoomOpen.value = true
+  window.addEventListener('keydown', onZoomKeydown)
+  nextTick(() => {
+    const svg = zoomCanvasRef.value?.querySelector('svg')
+    if (!svg) return
+    // mermaid 在 svg style 里写了 max-width，全屏时要去掉才能按原始尺寸缩放
+    svg.style.maxWidth = 'none'
+    fitMermaidZoom()
+  })
+}
+
+function closeMermaidZoom() {
+  zoomOpen.value = false
+  zoomSvgHtml.value = ''
+  zoomDrag = null
+  window.removeEventListener('keydown', onZoomKeydown)
+}
+
+function fitMermaidZoom() {
+  const svg = zoomCanvasRef.value?.querySelector('svg')
+  const overlay = zoomOverlayRef.value
+  if (!svg || !overlay) return
+  const vb = svg.viewBox?.baseVal
+  let w = vb && vb.width ? vb.width : Number.parseFloat(svg.getAttribute('width') ?? '') || 0
+  let h = vb && vb.height ? vb.height : Number.parseFloat(svg.getAttribute('height') ?? '') || 0
+  if (!w || !h) {
+    try {
+      const box = svg.getBBox()
+      w = box.width
+      h = box.height
+    } catch {
+      /* not laid out yet */
+    }
+  }
+  if (!w || !h) return
+  const availW = Math.max(120, overlay.clientWidth - 48)
+  const availH = Math.max(120, overlay.clientHeight - 96)
+  zoomFit = Math.min(1, availW / w, availH / h)
+  zoomScale.value = zoomFit
+  zoomTx.value = 0
+  zoomTy.value = 0
+}
+
+function zoomBy(k: number, clientX?: number, clientY?: number) {
+  const overlay = zoomOverlayRef.value
+  if (!overlay) return
+  const rect = overlay.getBoundingClientRect()
+  const cx = rect.left + rect.width / 2
+  const cy = rect.top + rect.height / 2
+  const px = (clientX ?? cx) - cx
+  const py = (clientY ?? cy) - cy
+  const s = zoomScale.value
+  const s2 = Math.min(8, Math.max(0.1, s * k))
+  const k2 = s2 / s
+  zoomTx.value = px - k2 * (px - zoomTx.value)
+  zoomTy.value = py - k2 * (py - zoomTy.value)
+  zoomScale.value = s2
+}
+
+function onZoomWheel(e: WheelEvent) {
+  e.preventDefault()
+  zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY)
+}
+
+function onZoomPointerDown(e: PointerEvent) {
+  const target = e.target as HTMLElement | null
+  if (target?.closest('.zm-mermaid-zoom-bar')) return
+  if (e.pointerType === 'mouse' && e.button !== 0) return
+  zoomMoved = false
+  zoomDrag = { x: e.clientX, y: e.clientY, tx: zoomTx.value, ty: zoomTy.value }
+}
+
+function onZoomPointerMove(e: PointerEvent) {
+  if (!zoomDrag) return
+  const dx = e.clientX - zoomDrag.x
+  const dy = e.clientY - zoomDrag.y
+  if (Math.abs(dx) + Math.abs(dy) > 3) zoomMoved = true
+  zoomTx.value = zoomDrag.tx + dx
+  zoomTy.value = zoomDrag.ty + dy
+}
+
+function onZoomPointerUp() {
+  zoomDrag = null
+}
+
+function onZoomClick(e: MouseEvent) {
+  // 点背景（不是图本身）且没拖动过 → 关闭
+  if (e.target === e.currentTarget && !zoomMoved) closeMermaidZoom()
+}
+
+function onZoomDblClick() {
+  if (zoomScale.value > zoomFit + 0.01) {
+    fitMermaidZoom()
+  } else {
+    zoomScale.value = 1
+    zoomTx.value = 0
+    zoomTy.value = 0
+  }
+}
+
+function onZoomKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    e.stopPropagation()
+    closeMermaidZoom()
+  } else if (e.key === '+' || e.key === '=') {
+    zoomBy(1.25)
+  } else if (e.key === '-' || e.key === '_') {
+    zoomBy(1 / 1.25)
+  } else if (e.key === '0') {
+    fitMermaidZoom()
+  }
+}
+
+onBeforeUnmount(() => window.removeEventListener('keydown', onZoomKeydown))
 
 // Re-sync the preview HTML whenever the draft, the preview toggle or
 // the surrounding theme changes (v-html alone won't re-parse when only
@@ -508,6 +647,35 @@ const summary = computed(() => {
         </section>
       </div>
     </template>
+
+    <Teleport to="body">
+      <div
+        v-if="zoomOpen"
+        ref="zoomOverlayRef"
+        class="zm-mermaid-zoom"
+        :class="{ 'is-dark': mermaidDark }"
+        @wheel.prevent="onZoomWheel"
+        @click="onZoomClick"
+        @pointerdown="onZoomPointerDown"
+        @pointermove="onZoomPointerMove"
+        @pointerup="onZoomPointerUp"
+        @pointercancel="onZoomPointerUp"
+      >
+        <div
+          ref="zoomCanvasRef"
+          class="zm-mermaid-zoom-canvas"
+          :style="zoomCanvasStyle"
+          v-html="zoomSvgHtml"
+          @dblclick="onZoomDblClick"
+        ></div>
+        <div class="zm-mermaid-zoom-bar" @click.stop @dblclick.stop>
+          <button type="button" class="zm-mermaid-zoom-btn" title="缩小" @click="zoomBy(1 / 1.25)">−</button>
+          <button type="button" class="zm-mermaid-zoom-btn" title="放大" @click="zoomBy(1.25)">+</button>
+          <button type="button" class="zm-mermaid-zoom-btn" title="适应屏幕" @click="fitMermaidZoom">适应</button>
+          <button type="button" class="zm-mermaid-zoom-btn is-close" title="关闭 (Esc)" @click="closeMermaidZoom">关闭</button>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -987,19 +1155,83 @@ const summary = computed(() => {
 }
 .zm-note-preview-body .zm-mermaid svg {
   display: block;
-  /* 默认缩到面板宽度显示整张图；点一下切 is-zoomed 按原始尺寸看细节 */
+  /* 默认缩到面板宽度显示整张图；点一下开全屏查看器看细节 */
   max-width: 100%;
   height: auto;
   margin: 0 auto;
 }
-.zm-note-preview-body .zm-mermaid.is-zoomed svg {
-  max-width: none;
-}
 .zm-note-preview-body .zm-mermaid.is-rendered {
   cursor: zoom-in;
 }
-.zm-note-preview-body .zm-mermaid.is-rendered.is-zoomed {
-  cursor: zoom-out;
+
+/* Mermaid 全屏查看器 */
+.zm-mermaid-zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: rgba(248, 250, 252, 0.97);
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.zm-mermaid-zoom.is-dark {
+  background: rgba(9, 11, 16, 0.94);
+}
+.zm-mermaid-zoom:active {
+  cursor: grabbing;
+}
+.zm-mermaid-zoom-canvas {
+  transform-origin: center center;
+  will-change: transform;
+}
+.zm-mermaid-zoom-canvas svg {
+  display: block;
+  max-width: none !important;
+  height: auto;
+  cursor: inherit;
+}
+.zm-mermaid-zoom-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.18);
+  cursor: default;
+}
+.zm-mermaid-zoom.is-dark .zm-mermaid-zoom-bar {
+  background: #1e293b;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+.zm-mermaid-zoom-btn {
+  min-width: 42px;
+  height: 34px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 13px;
+  color: #334155;
+  background: rgba(15, 23, 42, 0.06);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.zm-mermaid-zoom-btn:hover {
+  background: rgba(15, 23, 42, 0.14);
+}
+.zm-mermaid-zoom.is-dark .zm-mermaid-zoom-btn {
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.08);
+}
+.zm-mermaid-zoom.is-dark .zm-mermaid-zoom-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
 }
 .zm-note-preview-body .zm-mermaid.is-error {
   color: #b91c1c;
